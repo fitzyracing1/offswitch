@@ -1,0 +1,57 @@
+# Copy to .github/workflows/ and put your agent steps after the gate.
+#
+# KILL:    gh variable set OFFSWITCH_KILL --body 1
+#     or:  commit an (even empty) .offswitch/KILLED file to the DEFAULT branch
+# RESUME:  gh variable delete OFFSWITCH_KILL   (and remove .offswitch/KILLED from main)
+#
+# The gate checks the default branch via the API, not the PR checkout, because an
+# agent can delete a file in its own branch but cannot edit main. Anything that is not a
+# clear "not killed" answer (API error, rate limit, token problem) FAILS CLOSED.
+#
+# Give the agent's own credentials no permission to edit repo variables or push to main.
+
+name: agent
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  offswitch-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check AI off switch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          KILL_VAR: ${{ vars.OFFSWITCH_KILL }}
+        run: |
+          set -u
+          case "$(printf '%s' "${KILL_VAR:-}" | tr '[:upper:]' '[:lower:]')" in
+            ""|0|false|no|off) ;;
+            *) echo "::error::AI off switch is ON (repo variable OFFSWITCH_KILL=${KILL_VAR})"; exit 1 ;;
+          esac
+
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPO}/contents/.offswitch/KILLED?ref=${DEFAULT_BRANCH}") || code=000
+          case "$code" in
+            404) echo "off switch is OFF; agent may run" ;;
+            200) echo "::error::AI off switch is ON (.offswitch/KILLED exists on ${DEFAULT_BRANCH})"; exit 1 ;;
+            *)   echo "::error::cannot read off switch (HTTP ${code}); failing closed"; exit 1 ;;
+          esac
+
+  agent:
+    needs: offswitch-gate          # blocked whenever the gate fails
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the agent
+        run: echo "replace me with your agent"
+      # For long jobs, repeat the "Check AI off switch" step between agent phases so a
+      # kill that lands mid-run stops the next phase.
