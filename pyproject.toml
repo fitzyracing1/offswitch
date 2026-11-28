@@ -15,7 +15,13 @@ keywords = ["ai", "agents", "safety", "kill-switch", "emergency-stop"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Security",
   "Typing :: Typed",
 ]
@@ -23,6 +29,8 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/fitzyracing1/offswitch"
+Repository = "https://github.com/fitzyracing1/offswitch"
+Issues = "https://github.com/fitzyracing1/offswitch/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=7", "ruff", "build"]
